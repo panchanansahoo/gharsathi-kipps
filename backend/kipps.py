@@ -15,6 +15,16 @@ def digits(phone):
     return re.sub(r"\D", "", phone)
 
 
+def message_reference(response):
+    """Use explicit message identifiers only. Accepting a request proves no delivery."""
+    for data in (response, response.get("data")):
+        if isinstance(data, dict):
+            value = data.get("message_id") or data.get("wamid")
+            if isinstance(value, str) and 0 < len(value) <= 500:
+                return value
+    return None
+
+
 class Kipps:
     def __init__(self, key, transport=None):
         if not key:
@@ -78,23 +88,70 @@ class Kipps:
         return response
 
 
-if __name__ == "__main__":
+def preflight(k, agent_id, templates):
+    """Read-only capability probe. Return counts and flags, never identifiers."""
+    agents = k.client.get(WA + "agents/").raise_for_status().json()
+    contact = (
+        k.client.get(CONTACTS, params={"search": "gharsathi-probe", "page_size": 1})
+        .raise_for_status()
+        .json()
+    )
+    names = {
+        t["name"]
+        for t in k.client.get(WA + "templates/", params={"agent_uuid": agent_id})
+        .raise_for_status()
+        .json()
+    }
+    return {
+        "configured_agent_visible": any(a["id"] == agent_id for a in agents),
+        "contacts_readable": isinstance(contact.get("results"), list),
+        "templates_visible": len(names),
+        "configured_templates_missing": sum(
+            t.get("name") not in names for t in templates.values()
+        ),
+    }
+
+
+def main():
     from dotenv import load_dotenv
 
     load_dotenv()
-    if not os.getenv("KIPPS_API_KEY"):
-        raise SystemExit("No API key. Live checks pending.")
-    k = Kipps(os.getenv("KIPPS_API_KEY"))
-    print(
-        "Connected agents:", len(k.client.get(WA + "agents/").raise_for_status().json())
-    )
-    print(
-        "Contact search available:",
-        k.client.get(CONTACTS, params={"search": "gharsathi-probe", "page_size": 1})
-        .raise_for_status()
-        .is_success,
-    )
-    print(
-        "Visible templates:",
-        len(k.client.get(WA + "templates/").raise_for_status().json()),
-    )
+    missing = [
+        name
+        for name in ("KIPPS_API_KEY", "KIPPS_AGENT_UUID", "TEST_NUMBERS")
+        if not os.getenv(name)
+    ]
+    if missing:
+        raise SystemExit("Live checks pending. Missing " + ", ".join(missing))
+    k = Kipps(os.environ["KIPPS_API_KEY"])
+    try:
+        templates = json.loads(os.getenv("KIPPS_TEMPLATES", "{}"))
+        results = preflight(k, os.environ["KIPPS_AGENT_UUID"], templates)
+        results["missing_default_templates"] = len(
+            {
+                "offer",
+                "confirmation",
+                "reminder",
+                "alternatives",
+                "followup",
+                "cancellation",
+            }
+            - templates.keys()
+        )
+        print(json.dumps(results, indent=2))
+        if (
+            not (results["configured_agent_visible"] and results["contacts_readable"])
+            or results["configured_templates_missing"]
+            or results["missing_default_templates"]
+        ):
+            raise SystemExit(
+                "Review agent, Contacts and template mappings in the workspace."
+            )
+    except (ValueError, KeyError, TypeError, httpx.HTTPError) as err:
+        raise SystemExit("Read-only preflight failed. " + type(err).__name__) from None
+    finally:
+        k.client.close()
+
+
+if __name__ == "__main__":
+    main()

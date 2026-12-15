@@ -2,28 +2,40 @@
 
 **15 December 2026 · Local PostgreSQL and simulated message transport.** These are scripted test results. They measure software behavior on fixed inputs and do not measure customer satisfaction, recognition accuracy on unseen language or live delivery.
 
-| Input style | Tap fault at 60 hours | Electrical charge dispute at 60 hours |
-| --- | --- | --- |
-| English | P01 · Pass | E01 · Pass |
-| Hindi | P02 · Pass | E02 · Pass |
-| Bengali | P03 · Pass | E03 · Pass |
-| Hinglish | P04 · Pass | E04 · Pass |
-| Banglish | P05 · Pass | E05 · Pass |
+## One customer, two repairs, three outcomes
 
-The plumbing runs assert that coverage is offered, consent leads to a return visit, completion preserves the first guarantee clock, user confirmation is collected and the rated case closes. The electrical runs assert a P2 ticket, paused replies, a simulated operator response and an explicit resolution. A separate test checks the expired-coverage explanation before a dispute.
+| Input style | Kitchen leak after one clarification | Fan expired, then disputed | Separate bathroom quote declined |
+| --- | --- | --- | --- |
+| English | GS-1024 · covered | GS-1032 · P2 | New ID · cancelled |
+| Hindi | GS-1024 · covered | GS-1032 · P2 | New ID · cancelled |
+| Bengali | GS-1024 · covered | GS-1032 · P2 | New ID · cancelled |
+| Hinglish | GS-1024 · covered | GS-1032 · P2 | New ID · cancelled |
+| Banglish | GS-1024 · covered | GS-1032 · P2 | New ID · cancelled |
 
-**Measured locally** — 10/10 scenario assertions passed, including 5/5 plumbing confirmations and 5/5 simulated handoffs. The full Python suite passed 25/25. Additional tests exercise conflicting offers, authorization, pending delivery, stale reminders, repeat visits, unexpected text, P0 and P1 escalation, and mock HTTP requests for contact lookup and template sends. The FastAPI test client emitted a deprecation warning about its HTTP transport.
+**15 passed, 0 failed, 0 skipped** in the new decision matrix. Each test starts with isolated sample history. The assertions compare the selected repair and the untouched alternative, language, price or expiry and absence of offers before approval. All five ambiguous reports needed one clarification. No test supplied a booking ID or repeated the PIN for the returning customer. All five eligible cases generated one offer after consent. All five disputed cases received a simulated operator reply. No declined quote dispatched a professional. See [exact messages and assertions](../tests/test_flow.py) and the [sanitized run log](local-results.json).
 
-**Browser checks** — Chrome at 1440 × 900 and 390 × 844 exercised the two demo outcomes and checked horizontal overflow and browser errors. The 2 minute 12 second silent captioned walkthrough uses captured application states with edited timing. It is reproducible with `node walkthrough.mjs` inside `web`, Chrome, FFmpeg and a local demo. Recording resets the demo database and replaces the local MP4.
+**53/53 Python tests passed** in the full suite, including the 15 above. Earlier checks cover five plumbing closures and five billing handoffs. Other checks include the following.
 
-**Pending** — Check the live account’s agent identity, custom fields, approved template mapping, phone delivery receipts and actual Inbox takeover. Verify the Compose build on a running Docker daemon. The Compose configuration was parsed locally. The native Windows application was tested against local PostgreSQL. No real WhatsApp conversations were used to derive these counts.
+- A Bengali complaint at 71 hours 59 minutes followed by a Banglish clarification at 72 hours 2 minutes preserves eligibility. Both guarantee boundaries include the final second.
+- A newer bathroom quote cannot hide the kitchen repair. Retrying a quote approval creates one offer. A second customer cannot select another customer’s repair.
+- Two acceptances yield one confirmation. A submitted template without delivery proof cannot trigger provider expiry. Wrong, late and duplicate delivery reports cannot extend the window.
+- A human takeover suppresses scheduled messages on a second booking. A mock HTTP outage during contact lookup blocks complaint processing. An out-of-date time cannot authorize an offer.
+
+The FastAPI test client emitted one Starlette deprecation warning about its HTTP transport. HTTP checks use local mock responses.
+
+**Chrome passed 15/15 browser replays** in addition to the original visit and escalation checks. The English replays ran at 390 × 844. Four other language styles ran at 1440 × 900. The smoke script checks overflow in captured states, page errors and offer side effects. These browser replays exercise the same scenarios as the backend matrix. They are counted separately.
+
+**Video** — The 3 minute 18 second silent walkthrough uses real simulator screens with captions and edited timing. Reproduce it with `node walkthrough.mjs` inside `web`, Chrome, FFmpeg and a loopback demo. Recording resets demo data and replaces the local MP4.
+
+**Live evidence** — 0 live scenarios run. The account credentials and test numbers were unavailable. Confirm sender identity, exact Contacts field readback, template approval and phone delivery, professional WhatsApp acceptance and operator takeover in the same Inbox conversation. The Windows native build was tested. Docker Compose still needs a running daemon for a full check.
 
 ## Reproduce
 
 With the development environment running and the virtual environment activated:
 
 ```sh
-python -m pytest -q
+python -m pytest -q --junitxml=.cache/results.xml
+python scripts/test_summary.py
 npm run build --prefix web
 npm run smoke --prefix web
 ```

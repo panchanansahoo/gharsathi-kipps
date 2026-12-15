@@ -4,7 +4,7 @@ Keep `DEMO_MODE=true` while rehearsing locally. Demo mode isolates its PostgreSQ
 
 ## 1. Read-only preflight
 
-Set `KIPPS_API_KEY` and `KIPPS_AGENT_UUID` in your private `.env`. Run `python -m backend.kipps` to check access to the agent list, contact search and template inventory. This command does not send messages or write contacts. Check that your selected agent has its WhatsApp number connected and an eligible Inbox operator.
+Set `KIPPS_API_KEY`, `KIPPS_AGENT_UUID` and `TEST_NUMBERS` in your private `.env`. Run `python -m backend.kipps` to check access to the agent list, contact search and template inventory. This command uses GET only. It checks the configured agent ID, contact search, default template mappings and visible template names. A visible name still needs manual verification of approval and language. No identifiers are printed. Check that your selected agent has its WhatsApp number connected and an eligible Inbox operator.
 
 The integration uses the [Kipps Swagger reference](https://backend.kipps.ai/api/docs/) and [public OpenAPI schema](https://backend.kipps.ai/api/schema/). The base URL is `https://backend.kipps.ai`. Use `Authorization: Api-Key <key>` only in server-side requests to Kipps.
 
@@ -57,9 +57,10 @@ Every request has `sender` and `action`. Every mutation also needs `event`. Time
 
 | Action | Additional fields | Expected result |
 | --- | --- | --- |
-| context | None | Stored language and up to ten owned requests. Ask the customer to disambiguate. |
+| context | None | Stored language, pending question, active handoff and up to ten owned requests |
+| report | text, optional language, choice, pin or at | Clarifying question, repair decision, support request or separate quote. No booking ID required. |
 | create | trade, issue, pin as text, at, language | Request ID, status and available quotes |
-| choose | id, provider, fee | An approved offer enters Pending |
+| choose | id, provider, fee, at | An approved offer enters Pending |
 | accept, decline, start, complete | id, offer | Only the currently assigned professional can change the visit |
 | reschedule, revisit | id, at | New matching or a consented free offer |
 | message | id, text, optional intent and language | Outcome, guarantee decision or escalation |
@@ -69,14 +70,24 @@ Every request has `sender` and `action`. Every mutation also needs `event`. Time
 Example request shape, with placeholders for the trusted mapping:
 
 ```json
-{"sender":"SESSION_PHONE","event":"EVENT_ID","action":"message","id":"GS-EXAMPLE","text":"Abar jol porchhe","language":"Banglish","intent":"again"}
+{"sender":"SESSION_PHONE","event":"FIRST_EVENT","action":"report","text":"আবার একই সমস্যা হচ্ছে"}
 ```
+
+Send the next message under the same verified identity with its own event reference.
+
+```json
+{"sender":"SESSION_PHONE","event":"NEXT_EVENT","action":"report","text":"Kitchen er kol theke abar jol porchhe"}
+```
+
+`report` reads Contacts and compares the text with that sender’s history in PostgreSQL. Tell the customer the returned `reply` once. A repeated event can return a saved answer. Deduplicate outbound replies in the trusted bridge. For `Clarify`, send the answer through `report` again. Pass `choice` only for an explicit selection from the returned choices. A phone number, repair ID or delivery claim inside a message is never authentication. A failed lookup returns 503. For urgent or blocked cases, request human assignment directly.
+
+If a different room or fault clearly needs another visit, quote the proposed `at` and options. Confirm the location, time, professional and visit fee. Pass that exact time to `choose`. A different time requires `reschedule` and fresh approval. An unapproved quote never sends a provider offer.
 
 ## 4. Delivery and handoff
 
-For a confirmed delivery only, map the provider delivery report to POST `/api/delivered` using `Authorization: Bearer <RECEIPT_SECRET>` with `event`, `provider`, `id` and the current `offer`. This is an adapter contract, not an assertion that the account exposes that callback. The external bridge must authenticate the receipt and correlate the actual message to the offer. Without this, do not infer expiry from an API success. The professional can still act on a received offer.
+For a confirmed delivery only, map the provider delivery report to POST `/api/delivered` using `Authorization: Bearer <RECEIPT_SECRET>` with `event`, `provider`, `id`, the current `offer` and `message_ref`. This is a project adapter contract. Check callback availability in your workspace. The worker reads a string `message_id` or `wamid` at the root or under `data`. The public send response is unspecified. A missing identifier goes to review immediately. A missing receipt goes to review after two minutes. Neither starts an expiry clock. The external bridge must authenticate the receipt and correlate the actual message to the offer. Without this, do not infer expiry from an API success. The professional can still act on a received offer.
 
-When `assign_human` is true, configure the agent to invoke [Assign to Human Agent](https://docs.kipps.ai/whatsapp-agents/whatsapp-ai-agent/function-call/built-in-functions). Verify manual mode in Inbox. Have the operator mark assignment on the dashboard. Routine queued messages are suppressed for the case. Verify the operator has replied and released the conversation in Inbox before using the dashboard’s resolution action. No automated receipt or manual-mode callback is assumed.
+When `assign_human` is true, configure the agent to invoke [Assign to Human Agent](https://docs.kipps.ai/whatsapp-agents/whatsapp-ai-agent/function-call/built-in-functions). Verify manual mode in Inbox. Have the operator mark assignment on the dashboard. Queued confirmation, reminder, alternative and follow-up messages for the same customer are suppressed across requests. Check skipped jobs and any send already in flight before replying. A pending dashboard ticket alone does not establish Inbox takeover. Verify the operator has replied and released the conversation in Inbox before using the dashboard’s resolution action. No automated receipt or manual-mode callback is assumed.
 
 ## 5. Verify before recording
 

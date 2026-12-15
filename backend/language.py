@@ -39,6 +39,27 @@ def intent(t):
 
 
 COPY = {
+    "alternatives": [
+        "Please choose another professional or time, or contact support.",
+        "दूसरा पेशेवर या समय चुनें, या सहायता लें।",
+        "অন্য পেশাদার বা সময় বাছুন, অথবা সহায়তা নিন।",
+        "Dusra professional ya samay chunein, ya support lein.",
+        "Onno professional ba somoy bachhun, ba support nin.",
+    ],
+    "confirmation": [
+        "Visit confirmed with",
+        "विज़िट पक्की हुई",
+        "ভিজিট নিশ্চিত হয়েছে",
+        "Visit confirm hai",
+        "Visit confirm hoyeche",
+    ],
+    "reminder": [
+        "Your appointment is coming up.",
+        "आपकी विज़िट का समय पास है।",
+        "ভিজিটের সময় হয়ে আসছে।",
+        "Visit ka samay paas hai.",
+        "Visit er somoy hoye aschhe.",
+    ],
     "Covered": [
         "Your repair is covered. Would you like one free return visit?",
         "आपकी मरम्मत गारंटी में है। क्या आप एक मुफ़्त विज़िट चाहेंगे?",

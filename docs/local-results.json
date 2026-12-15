@@ -1,0 +1,220 @@
+{
+  "mode": "Local PostgreSQL, fictional fixtures and mock HTTP",
+  "source_sha256": "fbe9c83a6640f5e809c4b8e4e5dadbb425002a5ed5c0cc55d5ed9ec0217ebd1f",
+  "passed": 53,
+  "total": 53,
+  "tests": [
+    {
+      "name": "test_competition[plumbing-English]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[plumbing-Bengali]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[plumbing-Banglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[plumbing-Hindi]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[plumbing-Hinglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[electrical-English]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[electrical-Bengali]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[electrical-Banglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[electrical-Hindi]",
+      "result": "passed"
+    },
+    {
+      "name": "test_competition[electrical-Hinglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_booking",
+      "result": "passed"
+    },
+    {
+      "name": "test_duplicate",
+      "result": "passed"
+    },
+    {
+      "name": "test_guarantee_limits",
+      "result": "passed"
+    },
+    {
+      "name": "test_api",
+      "result": "passed"
+    },
+    {
+      "name": "test_contacts",
+      "result": "passed"
+    },
+    {
+      "name": "test_provider_declines_via_agent",
+      "result": "passed"
+    },
+    {
+      "name": "test_live_contact_and_send",
+      "result": "passed"
+    },
+    {
+      "name": "test_revisit_failure",
+      "result": "passed"
+    },
+    {
+      "name": "test_unrelated_fault",
+      "result": "passed"
+    },
+    {
+      "name": "test_conflict_and_stale_reminder",
+      "result": "passed"
+    },
+    {
+      "name": "test_priority_override_and_hold",
+      "result": "passed"
+    },
+    {
+      "name": "test_revisit_cannot_be_billed_after_cancel",
+      "result": "passed"
+    },
+    {
+      "name": "test_expired_claim_reaches_human",
+      "result": "passed"
+    },
+    {
+      "name": "test_live_context",
+      "result": "passed"
+    },
+    {
+      "name": "test_template_time",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[covered-English]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[covered-Hindi]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[covered-Bengali]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[covered-Hinglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[covered-Banglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[expired-English]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[expired-Hindi]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[expired-Bengali]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[expired-Hinglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[expired-Banglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[new-English]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[new-Hindi]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[new-Bengali]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[new-Hinglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_returning[new-Banglish]",
+      "result": "passed"
+    },
+    {
+      "name": "test_near_expiry_and_identity",
+      "result": "passed"
+    },
+    {
+      "name": "test_new_quote_replay_and_preference",
+      "result": "passed"
+    },
+    {
+      "name": "test_bypass[Sparks from the fan-P0]",
+      "result": "passed"
+    },
+    {
+      "name": "test_bypass[I need a human-P3]",
+      "result": "passed"
+    },
+    {
+      "name": "test_authorized_receipt",
+      "result": "passed"
+    },
+    {
+      "name": "test_conversation_pause",
+      "result": "passed"
+    },
+    {
+      "name": "test_kipps_customer_entry",
+      "result": "passed"
+    },
+    {
+      "name": "test_repeat_after_revisit_through_intake",
+      "result": "passed"
+    },
+    {
+      "name": "test_multiple_taps",
+      "result": "passed"
+    },
+    {
+      "name": "test_unknown_contact",
+      "result": "passed"
+    },
+    {
+      "name": "test_cannot_use_old_clarification_for_new_fault",
+      "result": "passed"
+    },
+    {
+      "name": "test_preflight_reads_only",
+      "result": "passed"
+    },
+    {
+      "name": "test_lookup_outage_and_stale_approval",
+      "result": "passed"
+    }
+  ]
+}

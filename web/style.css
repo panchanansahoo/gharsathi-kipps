@@ -897,3 +897,78 @@ select {
     gap: 12px;
   }
 }
+
+.welcome {
+  min-height: 300px;
+  background: #edf4ef;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 24px;
+}
+.welcome span {
+  background: var(--pine);
+  color: #d6f69b;
+  padding: 17px;
+  border-radius: 20px;
+  margin-bottom: 10px;
+}
+.welcome svg {
+  width: 29px;
+  height: 29px;
+}
+.welcome h2 {
+  font-size: 23px;
+}
+.welcome p {
+  max-width: 290px;
+}
+.memory .job {
+  padding: 18px 0 5px;
+}
+.memory .job b {
+  font-size: 16px;
+}
+.decision {
+  padding: 15px 17px;
+  background: #eef6f1;
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+}
+.decision b {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.decision p,
+.decision small {
+  margin-top: 5px;
+}
+.samples .outline {
+  font-size: 13px;
+}
+.starts {
+  justify-content: end;
+}
+@media (max-width: 680px) {
+  .heading {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .heading p {
+    max-width: none;
+  }
+  .starts {
+    justify-content: start;
+  }
+  .starts button {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .welcome,
+  .conversation .messages {
+    min-height: 220px;
+  }
+}

@@ -5,11 +5,13 @@ import re
 import secrets
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import service as s
+from .intake import report
 from .kipps import Kipps, digits
 
 
@@ -60,6 +62,8 @@ def dashboard(request: Request, body: dict):
             body.get("action")
             in ("assign", "resolve", "accept", "decline", "start", "complete")
         )
+    if body.get("action") == "report":
+        return report(who, body)
     result = s.run(who, body)
     if s.DEMO:
         s.drain()
@@ -90,6 +94,7 @@ def agent(request: Request, body: dict):
         op
         in (
             "context",
+            "report",
             "create",
             "message",
             "choose",
@@ -105,11 +110,20 @@ def agent(request: Request, body: dict):
         )
     )
     memory = {}
-    if op == "context":
-        api = Kipps(os.getenv("KIPPS_API_KEY"))
-        contact = api.lookup(phone)
-        api.client.close()
-        memory = (contact or {}).get("custom_fields") or {}
+    if op in ("context", "report", "create"):
+        try:
+            api = Kipps(os.getenv("KIPPS_API_KEY"))
+            try:
+                contact = api.lookup(phone)
+            finally:
+                api.client.close()
+            memory = (contact or {}).get("custom_fields") or {}
+            if not isinstance(memory, dict):
+                raise ValueError("Unexpected contact format")
+        except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(
+                503, "Contact lookup unavailable. Use Inbox for assistance."
+            ) from exc
     with s.conn() as db:
         s.lock(db)
         person = db.execute("select * from people where phone=%s", (phone,)).fetchone()
@@ -126,11 +140,21 @@ def agent(request: Request, body: dict):
             )
         else:
             user = person["id"]
+        if op == "context":
+            pending = db.execute(
+                "select data from pending_reports where actor=%s", (user,)
+            ).fetchone()
+            hold = s.held(db, user)
     if op == "context":
         rows = s.view(user)["cases"]
         return {
-            "language": memory.get("gs_language")
-            or (person or {}).get("language", "English"),
+            "language": (person or {}).get("language")
+            or memory.get("gs_language")
+            or "English",
+            "active_handoff": hold["id"] if hold else None,
+            "pending_question": pending["data"]["messages"][-1]["text"]
+            if pending
+            else None,
             "requests": [
                 {
                     k: c.get(k)
@@ -146,11 +170,18 @@ def agent(request: Request, body: dict):
                         "revisit",
                         "completed",
                         "hours",
+                        "paused",
+                        "reported",
+                        "used",
                     )
                 }
                 for c in rows[:10]
             ],
         }
+    if op == "report":
+        return report(user, body)
+    if op == "choose":
+        s.require(type(body.get("at")) is int, "Confirm the quoted time")
     c = s.run(user, body)
     if person and person["role"] == "provider":
         # A decline removes the offer from this provider's view immediately.

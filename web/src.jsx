@@ -33,6 +33,7 @@ const nav = [
   ["Customer chat", MessagesSquare],
   ["Provider jobs", BriefcaseBusiness],
   ["Event history", History],
+  ["Returning customer", MessageCircle],
 ];
 const languages = ["English", "Bengali", "Banglish", "Hindi", "Hinglish"];
 const fmt = (n) =>
@@ -170,7 +171,10 @@ function App() {
         filterBy("All");
         search("");
       }
-      if (action === "create") {
+      if (action === "create" || (action === "report" && r.id)) {
+        setClient(who);
+        filterBy("All");
+        search("");
         pick(r.id);
         go(1);
       }
@@ -252,7 +256,9 @@ function App() {
         <div className="menuLabel">Workspace</div>
         {nav.map(
           ([t, I], k) =>
-            (demo || (admin && k !== 1 && k !== 2) || (!admin && k === 2)) && (
+            (demo ||
+              (admin && (k === 0 || k === 3)) ||
+              (!admin && k === 2)) && (
               <button
                 key={k}
                 className={"nav " + (page === k ? "here" : "")}
@@ -323,15 +329,22 @@ function App() {
                     "WhatsApp simulation · No external messages are sent.",
                     "Accept offers and manage your service visits.",
                     "Review booking decisions and scheduled work.",
+                    "WhatsApp simulation · Start with a message in any of five language styles.",
                   ][page]
                 }
               </p>
             </div>
             {demo && page < 2 && (
-              <button className="primary" onClick={() => show("New request")}>
-                <Plus />
-                New request
-              </button>
+              <div className="buttons starts">
+                <button className="outline" onClick={() => navigate(4)}>
+                  <MessageCircle />
+                  Report a problem
+                </button>
+                <button className="primary" onClick={() => show("New request")}>
+                  <Plus />
+                  New request
+                </button>
+              </div>
             )}
           </div>
           {page === 0 && (
@@ -418,6 +431,14 @@ function App() {
                 )}
               </div>
             </>
+          )}
+          {page === 4 && demo && (
+            <Returning
+              key={client}
+              {...actions}
+              client={client}
+              change={setClient}
+            />
           )}
           {page === 1 && (
             <Chat
@@ -536,8 +557,25 @@ function Case({ c, data, demo, open, mutate }) {
           </div>
         </div>
       ) : (
-        <p className="waiting">Coverage starts after the original visit.</p>
+        <p className="waiting">
+          {c.trade === "Support"
+            ? "Support request · No repair selected"
+            : "Coverage starts after the original visit."}
+        </p>
       )}
+      {data.jobs.some(
+        (j) =>
+          j.case_id === c.id &&
+          j.kind === "offer" &&
+          j.ref === c.id + "-" + c.offer + "-offer" &&
+          ["review", "submitted"].includes(j.state),
+      ) &&
+        c.status === "Pending" && (
+          <div className="handoff">
+            <b>Verify offer delivery</b>
+            <p>No confirmed receipt. Response timer paused.</p>
+          </div>
+        )}
       {c.paused && (
         <div className="handoff">
           <b>{c.reason}</b>
@@ -591,7 +629,7 @@ function Case({ c, data, demo, open, mutate }) {
         <dl>
           {Object.entries({
             Professional: c.professional || "Unassigned",
-            "Visit time": fmt(c.at) + " IST",
+            "Visit time": c.at ? fmt(c.at) + " IST" : "Unassigned",
             "Visit charge": c.fee != null ? "₹" + c.fee : "Awaiting quote",
             "Offer attempts": c.tried.length,
             "Free revisit": c.used ? "Used" : c.revisit ? "Approved" : "Unused",
@@ -651,10 +689,194 @@ function Messages({ c }) {
     </div>
   );
 }
+function Returning({ data, people, client, change, mutate, busy }) {
+  const [value, draft] = useState("");
+  const person = people.find((x) => x.id === client);
+  const thread = data.questions[client];
+  const history = data.cases.filter((c) => c.customer === client);
+  const send = (t, choice) => {
+    if (t.trim()) {
+      mutate("report", { text: t, choice }, client, null);
+      draft("");
+    }
+  };
+  return (
+    <div className="split">
+      <section className="card conversation">
+        <div className="between">
+          {avatar(person)}
+          <select
+            aria-label="Returning contact"
+            value={client}
+            onChange={(e) => change(text(e))}
+          >
+            {people
+              .filter((p) => p.role === "customer")
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </select>
+          <span className="grow" />
+          <span className="badge green">{person.language}</span>
+        </div>
+        {thread ? (
+          <Messages c={{ ...person, messages: thread.messages }} />
+        ) : (
+          <div className="welcome">
+            <span>
+              <MessagesSquare />
+            </span>
+            <h2>What went wrong?</h2>
+            <p>
+              Describe the issue in your own words. You can switch languages as
+              you go.
+            </p>
+          </div>
+        )}
+        <div className="buttons samples">
+          {thread
+            ? thread.choices.map((item) => (
+                <button
+                  className="outline"
+                  key={item.id}
+                  onClick={() => send(item.label, item.id)}
+                >
+                  {item.label} · {item.issue}
+                </button>
+              ))
+            : [
+                "আবার একই সমস্যা হচ্ছে",
+                "Fan ta abar cholchhe na",
+                "Kitchen tap is fine, bathroom tap leaking",
+              ].map((t) => (
+                <button className="outline" key={t} onClick={() => send(t)}>
+                  {t}
+                </button>
+              ))}
+          {thread && (
+            <button className="outline" onClick={() => send("I need a human")}>
+              Talk to a person
+            </button>
+          )}
+        </div>
+        <form
+          className="compose"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(value);
+          }}
+        >
+          <input
+            maxLength={600}
+            aria-label="Report message"
+            value={value}
+            onChange={(e) => draft(text(e))}
+            placeholder={
+              thread ? "Reply in any language style…" : "Type as the customer…"
+            }
+          />
+          <button
+            className="primary"
+            aria-label="Send report"
+            disabled={busy || !value.trim()}
+          >
+            <Send />
+          </button>
+        </form>
+      </section>
+      <section className="card side memory">
+        <div className="between">
+          <h2>Contact history</h2>
+          <span className="badge blue">Sample data</span>
+        </div>
+        <p>
+          {person.name} · {person.language} · {history.length} requests
+        </p>
+        {thread && (
+          <div className="decision">
+            <b>Waiting for clarification</b>
+            <small>Report received {fmt(thread.reported)} IST</small>
+            <p>Original report time saved. No visit requested.</p>
+          </div>
+        )}
+        {history.map((c) => (
+          <div className="job" key={c.id}>
+            {trade(c)}
+            <div className="grow">
+              <small>
+                {c.id} · {c.trade} {c.pin}
+              </small>
+              <b>{c.issue}</b>
+              {c.completed ? (
+                <p>
+                  {Math.floor((data.clock - c.completed) / 3600)}h since visit ·{" "}
+                  {c.hours}h guarantee
+                </p>
+              ) : (
+                <p>{c.status}</p>
+              )}
+            </div>
+          </div>
+        ))}
+        <small>
+          Only this contact’s repairs are considered. A new visit requires
+          approval.
+        </small>
+      </section>
+    </div>
+  );
+}
+
+function Decision({ c, data }) {
+  const offer = data.jobs.find(
+    (j) => j.ref === c.id + "-" + c.offer + "-offer",
+  );
+  const approval = c.events?.find((e) => e.title === "Customer approved offer");
+  return (
+    <div className="decision">
+      <b>
+        <ShieldCheck />
+        {c.paused
+          ? c.priority + " · " + c.reason
+          : c.decision || "Visit status"}
+      </b>
+      {c.completed && (
+        <p>
+          {Math.floor(((c.reported || data.clock) - c.completed) / 3600)}h{" "}
+          {c.reported ? "at report" : "since visit"} · {c.hours}h guarantee ·{" "}
+          {c.used
+            ? "Revisit used"
+            : c.status === "Review coverage"
+              ? "Expired"
+              : "1 revisit limit"}
+        </p>
+      )}
+      {c.paused ? (
+        <p>{c.ticket} · Automation paused</p>
+      ) : c.status === "Cancelled" ? (
+        <p>Cancelled · No active visit</p>
+      ) : c.status === "Covered" ||
+        c.status === "Choose provider" ||
+        c.status === "Choose replacement" ? (
+        <p>Awaiting customer approval</p>
+      ) : (
+        approval && <p>Approved · {approval.detail}</p>
+      )}
+      {offer && (
+        <small>
+          Offer · {offer.state} {offer.note}
+        </small>
+      )}
+    </div>
+  );
+}
 function Chat({ c, data, mutate, choose, navigate, busy }) {
   const [value, draft] = useState("");
   if (!c) return <p>Select a request in Support desk.</p>;
   const act = (kind, details) => mutate(kind, details, c.customer, c.id);
+  const returnTime = future();
   const say = (t) => {
     act("message", { text: t });
     draft("");
@@ -697,7 +919,7 @@ function Chat({ c, data, mutate, choose, navigate, busy }) {
           {c.status === "Covered" && (
             <button
               className="primary"
-              onClick={() => act("revisit", { at: future() })}
+              onClick={() => act("revisit", { at: returnTime })}
             >
               Book free revisit
             </button>
@@ -733,23 +955,29 @@ function Chat({ c, data, mutate, choose, navigate, busy }) {
       </section>
       <section className="card side">
         <span className="ref">
-          {c.trade} · {c.pin}
+          {c.trade}
+          {c.pin && " · " + c.pin}
         </span>
         <h2>{c.issue}</h2>
         <p>
-          {fmt(c.at)} IST · {c.language}
+          {c.id} · {c.at && fmt(c.at) + " IST · "}
+          {c.language}
         </p>
+        {(c.decision || c.paused || c.reported || c.quoted) && (
+          <Decision c={c} data={data} />
+        )}
         {c.professional && (
           <p>
             <b>
+              {c.completed && !c.revisit && "Original visit · "}
               {c.professional} · ₹{c.fee}
             </b>
           </p>
         )}
         {c.status === "Covered" && (
           <p>
-            Free return with {c.professional} at {fmt(future())} IST, subject to
-            acceptance.
+            ₹0 return visit with {c.professional} at {fmt(returnTime)} IST,
+            subject to acceptance.
           </p>
         )}
         {["Choose provider", "Choose replacement"].includes(c.status) &&
@@ -757,7 +985,9 @@ function Chat({ c, data, mutate, choose, navigate, busy }) {
             <button
               className="option"
               key={p.id}
-              onClick={() => act("choose", { provider: p.id, fee: p.fee })}
+              onClick={() =>
+                act("choose", { provider: p.id, fee: p.fee, at: c.at })
+              }
             >
               <b>
                 {p.name} · ★ {p.rating}
@@ -792,7 +1022,9 @@ function Chat({ c, data, mutate, choose, navigate, busy }) {
           "Choose provider",
         ].includes(c.status) && (
           <button className="outline" onClick={() => act("cancel")}>
-            Cancel visit
+            {c.quoted && c.status === "Choose provider"
+              ? "Decline quote"
+              : "Cancel visit"}
           </button>
         )}
         {c.paused ? (
@@ -802,8 +1034,15 @@ function Chat({ c, data, mutate, choose, navigate, busy }) {
             Talk to a person
           </button>
         )}
-        <button className="primary" onClick={() => navigate(c.paused ? 0 : 2)}>
-          {c.paused ? "View support ticket" : "View provider jobs"}
+        <button
+          className="primary"
+          onClick={() => navigate(c.paused || !c.provider ? 0 : 2)}
+        >
+          {c.paused
+            ? "View support ticket"
+            : !c.provider
+              ? "View request"
+              : "View provider jobs"}
           <ArrowUpRight />
         </button>
       </section>
@@ -901,9 +1140,16 @@ function HistoryView({ data }) {
               <b>
                 {j.kind} · {j.case_id}
               </b>
-              <small>{fmt(j.due)}</small>
+              <small>
+                {fmt(j.due)} · {j.kind !== "cancellation" && j.note}
+              </small>
+              {j.message_ref && <small>Message reference saved</small>}
             </div>
-            <span className="badge blue">{j.state}</span>
+            <span
+              className={"badge " + (j.state === "review" ? "red" : "blue")}
+            >
+              {j.state}
+            </span>
           </div>
         ))}
       </section>

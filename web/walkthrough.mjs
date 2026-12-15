@@ -96,130 +96,177 @@ try {
     await target.click();
     await page.locator(".shell[aria-busy=false]").waitFor();
   }
+
+  async function report(t) {
+    const input = page.getByLabel("Report message");
+    await input.fill(t);
+    await frame(7);
+    await page.getByLabel("Send report").click();
+    await page.locator(".shell[aria-busy=false]").waitFor();
+  }
+  await click("Report a problem");
   await label(
-    "01",
-    "The plumber marked the repair complete. Sixty hours later, Ananya’s tap is leaking again.",
-    6,
-  );
-  await click("Open chat");
-  await label(
-    "02",
-    "This local simulator uses sample data. The live integration requires Kipps Contacts, WhatsApp and Inbox.",
+    "01 · THE PROBLEM",
+    "A plumber marked the job complete. Sixty hours later the leak is back. Does Ananya have to pay twice?",
     7,
   );
-  await click("Abar jol porchhe");
   await label(
-    "03",
-    "She switches from Bengali to Banglish. “Abar jol porchhe” means the leak has returned. The same request stays open.",
+    "02 · SAVE",
+    "This is a local WhatsApp simulation. One fictional contact has two completed repairs at the same PIN.",
+    7,
   );
-  await click("Support desk");
   await label(
-    "04",
-    "The original plumbing guarantee lasts 72 hours. At hour 60, the same fault qualifies for one free revisit.",
+    "03 · CONTEXT",
+    "The live adapter reads a language preference from Kipps Contacts. PostgreSQL keeps both repair histories. Live verification is pending.",
+    8,
   );
-  await click("Open chat");
+  await click("আবার একই সমস্যা হচ্ছে");
+  await label(
+    "04 · ASK ONCE",
+    "“It’s happening again.” Ananya could mean the tap or the fan. GharSathi asks one question in Bengali.",
+    7,
+  );
+  await label(
+    "05 · FAIR TIMING",
+    "Neither repair changes. The server saves the report time, so a slow reply will not cost her a valid guarantee.",
+    7,
+  );
+  await report("Kitchen er kol theke abar jol porchhe");
+  await label(
+    "06 · MATCH",
+    "She answers in Banglish. The kitchen tap is leaking again. She never had to find a booking number or repeat her PIN.",
+    8,
+  );
+  await label(
+    "07 · DECIDE",
+    "60 hours have passed. The plumbing guarantee lasts 72 hours. The original visit cost ₹180. One return is free.",
+    7,
+  );
   await click("Book free revisit");
   await label(
-    "05",
-    "Ananya agrees to a free visit. A pending offer still needs the professional’s acceptance.",
+    "08 · CONSENT",
+    "Ananya agrees to the time and the ₹0 visit. The offer still needs Arjun’s acceptance.",
+    6,
   );
   await click("Provider jobs");
   await label(
-    "06",
-    "Arjun sees the return visit and ₹0 fee. The dashboard and WhatsApp adapter use the same booking record.",
+    "09 · ACTION",
+    "The assigned professional can respond here or through the WhatsApp integration. Both use the same offer reference.",
+    6,
   );
   await click("Accept");
   await label(
-    "07",
-    "One acceptance reserves the slot and schedules the confirmation. Duplicate acceptances cannot reserve it twice.",
+    "10 · RESERVE",
+    "Acceptance reserves a single slot and queues the confirmation. A duplicate callback cannot reserve it twice.",
+    7,
   );
   await click("Start visit");
   await label(
-    "08",
-    "We advance the sample service visit here. Only the assigned professional can mark the job complete.",
+    "11 · SERVICE",
+    "We advance this sample visit. Only the assigned professional can record completion.",
     5,
   );
   await click("Complete visit");
   await click("Customer chat");
   await label(
-    "09",
-    "The Python worker checks the outcome with Ananya. A completed visit alone does not close the case.",
+    "12 · FOLLOW UP",
+    "The worker asks whether the leak is fixed. The customer has the final word. Silence keeps the case open.",
+    7,
   );
   await click("Thik hoyeche");
   await label(
-    "10",
-    "“Thik hoyeche” confirms the repair. Now GharSathi asks for a rating.",
-    5,
+    "13 · CONFIRM",
+    "“Thik hoyeche” means the leak is fixed. Now the customer can rate the visit.",
+    6,
   );
   await click("5 stars");
   await click("Support desk");
   await label(
-    "11",
-    "The support desk records the confirmed resolution, rating and used revisit. The original guarantee stays unchanged.",
+    "14 · OUTCOME",
+    "One free visit used. The original guarantee clock stays in place. Another failure would go to P1 support.",
+    7,
   );
-  await click("Ceiling fan stopped");
+  await click("Report a problem");
+  await click("Fan ta abar cholchhe na");
   await label(
-    "12",
-    "Rohan reports an electrical fault after the same 60 hours. Electrical coverage ended after 48 hours.",
+    "15 · SECOND FAULT",
+    "Ananya says the fan stopped again. GharSathi selects the fan directly. At 60 hours, the 48-hour electrical guarantee has expired.",
+    9,
   );
-  await click("Open chat");
   await click("I dispute this charge");
   await label(
-    "13",
-    "Rohan disputes a charge. GharSathi opens a P2 case and pauses routine automation.",
+    "16 · DISPUTE",
+    "She challenges the charge. The assistant requests a P2 handoff and pauses routine messages for her conversation.",
+    7,
+  );
+  await page
+    .getByLabel("Customer message")
+    .fill("Can someone check the original fee?");
+  await page.getByLabel("Send message").click();
+  await page.locator(".shell[aria-busy=false]").waitFor();
+  await label(
+    "17 · MANUAL MODE",
+    "A second message is saved for support. The bot stays quiet.",
     5,
   );
-  await click("Support desk");
+  await click("View support ticket");
   await label(
-    "14",
-    "Support has the job, policy and reason for escalation. No need to ask Rohan to start over.",
+    "18 · HANDOFF",
+    "The operator sees the original terms, language and decision. In live use, the operator confirms assignment in Kipps Inbox.",
+    7,
   );
   await page
     .locator(".handoff input")
-    .fill(
-      "I have your fan repair details. I will review the charge with Ravi.",
-    );
+    .fill("I have your fan visit details. I will review Ravi’s fee with you.");
   await click("Send demo reply");
   await click("Open chat");
   await label(
-    "15",
-    "This operator reply is simulated. With a connected account, a person would reply in Kipps Inbox.",
+    "19 · SUPPORT",
+    "This is a simulated operator reply. The live handoff still needs a connected Inbox and a human operator.",
+    7,
+  );
+  await click("Reset demo");
+  await label(
+    "20 · NEW SERVICE",
+    "We restore the same fictional history to show an independent outcome with an unused kitchen guarantee.",
     6,
+  );
+  await click("Restore samples");
+  await click("Report a problem");
+  await click("Kitchen tap is fine, bathroom tap leaking");
+  await label(
+    "21 · DIFFERENT TAP",
+    "The bathroom tap is a separate job. Ananya sees the proposed time, professional and visit fee before anyone is contacted.",
+    8,
+  );
+  await click("Decline quote");
+  await label(
+    "22 · NO DISPATCH",
+    "She declines. No offer goes to a professional. The original kitchen repair stays untouched.",
+    6,
+  );
+  await click("Report a problem");
+  await report("The kitchen tap is leaking again");
+  await label(
+    "23 · OLDER REPAIR",
+    "The kitchen leak returns. Even with a newer request on file, the assistant finds the right repair and offers its unused guarantee.",
+    8,
   );
   await click("Event history");
   await label(
-    "16",
-    "The event history exposes each decision. Simulated jobs are labelled separately from live sends.",
-    6,
+    "24 · EVIDENCE",
+    "The timeline explains each decision. A simulated job or API submission cannot prove delivery to a phone.",
+    7,
   );
-  await click("Support desk");
-  await click("New request");
-  await page.locator("[name=issue]").fill("Leaking kitchen tap");
   await label(
-    "17",
-    "For a new request, collect service, PIN, time and language. This form stands in for agent intake.",
-    5,
+    "25 · TESTS",
+    "All 15 scripted local cases passed across five language styles. Real WhatsApp delivery and Inbox takeover remain unverified.",
+    8,
   );
-  await click("Find professionals");
   await label(
-    "18",
-    "Offer only eligible local professionals. The customer approves a specific price before anyone receives the job.",
-    5,
-  );
-  await click("Approve ₹180");
-  await click("Provider jobs");
-  await click("Decline");
-  await click("Customer chat");
-  await label(
-    "19",
-    "If the first professional declines, the customer chooses whether to accept the next quote or reschedule.",
-    6,
-  );
-  await click("Support desk");
-  await label(
-    "20",
-    "GharSathi follows a booking through to a customer-confirmed repair or an informed human handoff.",
-    5,
+    "26 · TRY IT",
+    "GharSathi · Customer Support. Run the demo and inspect the tests at github.com/panchanansahoo/gharsathi-kipps",
+    8,
   );
   await reset();
 } finally {

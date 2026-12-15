@@ -6,18 +6,19 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+import httpx
 import psycopg
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from .kipps import Kipps
+from .kipps import Kipps, message_reference
 from .language import LANGS, intent, language, reply
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 DEMO = os.getenv("DEMO_MODE", "false").lower() == "true"
-SCHEMA = "gharsathi_demo" if DEMO else "gharsathi"
+SCHEMA = "gharsathi_demo_v2" if DEMO else "gharsathi"
 LIMITS = {"Plumbing": 72, "Electrical": 48}
 TERMINAL = {"Cancelled", "Resolved"}
 
@@ -182,12 +183,13 @@ def seed(db):
             ("Bedroom light flickers", "Resolved", 3, 45, "Hinglish"),
             ("Basin drain clogged", "Check outcome", 2, 75, "English"),
             ("Power socket repair", "Resolved", 4, 29, "English"),
+            ("Ceiling fan stopped", "Check outcome", 3, 60, "Bengali"),
         ]
     ):
         done = now() - h * 3600
         c = fresh(
             "GS-" + str(1024 + n),
-            "cust" + str(n + 1),
+            "cust1" if n == 8 else "cust" + str(n + 1),
             "Plumbing" if pro < 3 else "Electrical",
             "721636",
             issue,
@@ -261,7 +263,7 @@ def init(reset=False):
         if reset:
             require(DEMO)
             db.execute(
-                "truncate slots,receipts,jobs,events,cases,people restart identity"
+                "truncate pending_reports,slots,receipts,jobs,events,cases,people restart identity"
             )
         if DEMO and not db.execute("select 1 from people limit 1").fetchone():
             seed(db)
@@ -373,6 +375,12 @@ def view(actor):
             ]
             if admin or DEMO
             else [],
+            questions={
+                r["actor"]: r["data"]
+                for r in db.execute("select * from pending_reports")
+            }
+            if admin and DEMO
+            else {},
             jobs=db.execute("select * from jobs order by id desc limit 120").fetchall()
             if admin
             else [],
@@ -437,9 +445,24 @@ def transition(db, c, a, x, persons):
                 "Offer expired",
             )
             if op == "delivered":
+                if not DEMO:
+                    receipt = x.get("message_ref")
+                    require(
+                        isinstance(receipt, str) and receipt,
+                        "Missing message reference",
+                    )
+                    row = db.execute(
+                        "update jobs set state='delivered',note='' where ref=%s and message_ref=%s and state in ('submitted','review','delivered') returning id",
+                        (f"{i}-{c['offer']}-offer", receipt),
+                    ).fetchone()
+                    require(row, "Unmatched receipt")
                 delivered(db, c)
                 return
             c["expires"] = None
+            db.execute(
+                "update jobs set state='answered',note='Provider responded' where ref=%s and state in ('review','submitted')",
+                (f"{i}-{c['offer']}-offer",),
+            )
             if op == "decline":
                 expire(db, c, "Provider declined")
                 return
@@ -608,7 +631,11 @@ def transition(db, c, a, x, persons):
         c["provider"] = None
         return
     require(
-        p and p["fee"] == x.get("fee") and c["at"] > t, "Refresh the available quotes"
+        p
+        and p["fee"] == x.get("fee")
+        and c["at"] > t
+        and x.get("at", c["at"]) == c["at"],
+        "Refresh the available quotes",
     )
     c["tried"].append(p["id"])
     c.update(
@@ -640,11 +667,26 @@ def expire(db, c, reason):
     job(db, c, "alternatives")
 
 
-def sync(db, c):
+def held(db, customer):
+    row = db.execute(
+        "select data from cases where customer=%s and data->>'paused'='true' order by data->>'priority' limit 1",
+        (customer,),
+    ).fetchone()
+    return row["data"] if row else None
+
+
+def preference(db, actor, language):
+    db.execute("update people set language=%s where id=%s", (language, actor))
+
+
+def sync(db, c, customer_action=False):
     c.update(updated=now(), version=c["version"] + 1)
     persist(db, c)
+    if customer_action:
+        preference(db, c["customer"], c["language"])
     db.execute(
-        "update people set language=%s where id=%s", (c["language"], c["customer"])
+        "update people set profile=jsonb_set(profile,'{sync_ref}',%s) where id=%s",
+        (Jsonb(f"{c['id']}-{c['version']}-sync"), c["customer"]),
     )
     job(db, c, "sync")
 
@@ -655,12 +697,33 @@ def run(actor, x):
         persons = people(db)
         require(actor in persons or actor == "admin", "Unknown account")
         eid = x.get("event")
-        require(eid and len(eid) <= 150, "Missing event ID")
+        require(isinstance(eid, str) and eid and len(eid) <= 150, "Missing event ID")
         seen = db.execute(
             "select case_id from receipts where actor=%s and event=%s", (actor, eid)
         ).fetchone()
         if seen:
+            require(seen["case_id"], "Event already recorded")
             return read(db, seen["case_id"])
+        hold = held(db, actor)
+        if hold:
+            require(
+                x["action"] == "message" and x.get("id") == hold["id"],
+                "An operator is handling this conversation",
+            )
+        if persons.get(actor, {}).get("role") == "customer" and not hold:
+            pending = db.execute(
+                "select 1 from pending_reports where actor=%s", (actor,)
+            ).fetchone()
+            if pending:
+                require(
+                    x["action"] == "human"
+                    or (
+                        x["action"] == "message"
+                        and intent(x.get("text", "")) in ("danger", "human", "dispute")
+                    ),
+                    "Answer the open complaint first",
+                )
+                db.execute("delete from pending_reports where actor=%s", (actor,))
         if x["action"] == "create":
             require(actor != "admin" and persons[actor]["role"] == "customer")
             require(
@@ -696,8 +759,11 @@ def run(actor, x):
             db, c, persons
         ):
             c["status"] = "Reschedule"
-        sync(db, c)
-        db.execute("insert into receipts values(%s,%s,%s)", (actor, eid, c["id"]))
+        sync(db, c, actor == c["customer"] and x["action"] in ("create", "message"))
+        db.execute(
+            "insert into receipts(actor,event,case_id) values(%s,%s,%s)",
+            (actor, eid, c["id"]),
+        )
         return c
 
 
@@ -728,6 +794,10 @@ def drain(limit=60):
                 "update jobs set state='review',note='Check delivery before retry' where state='sending' and due<%s",
                 (now() - 120,),
             )
+            db.execute(
+                "update jobs j set state='review',note='Receipt outstanding' from cases c where j.case_id=c.id and j.state='submitted' and j.kind='offer' and j.due<=%s and c.data->>'status'='Pending' and j.ref=c.id||'-'||(c.data->>'offer')||'-offer'",
+                (now() - 110,),
+            )
             j = db.execute(
                 "select * from jobs where state='queued' and due<=%s order by due,id for update skip locked limit 1",
                 (now(),),
@@ -750,9 +820,20 @@ def drain(limit=60):
                 "followup": ["Check outcome"],
             }
             if k == "sync":
-                if j["ref"] != f"{c['id']}-{c['version']}-sync":
+                ref = persons[c["customer"]]["profile"].get("sync_ref")
+                if (ref and ref != j["ref"]) or j[
+                    "ref"
+                ] != f"{c['id']}-{c['version']}-sync":
                     mark("skipped")
                     continue
+            elif k in ("confirmation", "reminder", "alternatives", "followup") and held(
+                db, c["customer"]
+            ):
+                mark("skipped")
+                event(
+                    db, c, "worker", "Automation paused", k + " held for human support"
+                )
+                continue
             elif c["paused"] or (
                 k != "cancellation"
                 and (
@@ -781,10 +862,11 @@ def drain(limit=60):
                     delivered(db, c)
                 if k in ("confirmation", "reminder", "alternatives", "followup"):
                     msg = {
-                        "confirmation": "Visit confirmed with "
+                        "confirmation": reply(c, "confirmation")
+                        + " "
                         + persons.get(c["provider"], {}).get("name", "your provider"),
-                        "reminder": "Your appointment is coming up.",
-                        "alternatives": "Please choose another professional or time, or contact support.",
+                        "reminder": reply(c, "reminder"),
+                        "alternatives": reply(c, "alternatives"),
                         "followup": reply(c, "Check outcome"),
                     }[k]
                     chat(c, "agent", msg)
@@ -799,12 +881,19 @@ def drain(limit=60):
         # External timeouts are ambiguous. Never blindly repeat a template.
         state = "submitted"
         note = ""
+        message_ref = None
+        api = None
         try:
             api = Kipps(os.getenv("KIPPS_API_KEY"))
             if k == "sync":
-                api.save(persons[c["customer"]]["phone"], fields(c))
+                api.save(
+                    persons[c["customer"]]["phone"],
+                    {**fields(c), "gs_language": persons[c["customer"]]["language"]},
+                )
                 state = "synced"
             else:
+                if k not in ("offer", "cancellation"):
+                    c["language"] = persons[c["customer"]]["language"]
                 who = c["provider"] if k == "offer" else c["customer"]
                 if k == "cancellation":
                     who = j["note"].split("|")[0]
@@ -816,13 +905,24 @@ def drain(limit=60):
                     target and target in os.getenv("TEST_NUMBERS", "").split(","),
                     "Recipient not enabled",
                 )
-                api.send(target, k, c)
-            api.client.close()
-        except Exception as err:
+                result = api.send(target, k, c)
+                message_ref = message_reference(result)
+                if k == "offer":
+                    note = (
+                        "Awaiting verified receipt"
+                        if message_ref
+                        else "Missing message reference"
+                    )
+                    if not message_ref:
+                        state = "review"
+        except (ValueError, KeyError, TypeError, OSError, httpx.HTTPError) as err:
             state = "queued" if k == "sync" and j["attempts"] < 3 else "review"
             note = type(err).__name__
+        finally:
+            if api:
+                api.client.close()
         with conn() as db:
             db.execute(
-                "update jobs set state=%s,note=%s,due=%s where id=%s",
-                (state, note, now() + 10 * 2 ** j["attempts"], j["id"]),
+                "update jobs set state=%s,note=%s,message_ref=%s,due=%s where id=%s",
+                (state, note, message_ref, now() + 10 * 2 ** j["attempts"], j["id"]),
             )
