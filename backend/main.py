@@ -1,8 +1,14 @@
+import hashlib
+import json
+import os
+import re
+import secrets
 from contextlib import asynccontextmanager
-import os, secrets, json, re, hashlib
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+
 from . import service as s
 from .kipps import Kipps, digits
 
@@ -146,6 +152,16 @@ def agent(request: Request, body: dict):
             ],
         }
     c = s.run(user, body)
+    if person and person["role"] == "provider":
+        # A decline removes the offer from this provider's view immediately.
+        # Do not return the customer's next match or complaint to this actor.
+        if op == "decline" or c["provider"] != user:
+            return {"id": c["id"], "status": "Offer closed"}
+        return {
+            "id": c["id"],
+            "status": c["status"],
+            "confirmation_by_worker": op == "accept",
+        }
     view = next(r for r in s.view(user)["cases"] if r["id"] == c["id"])
     return {
         **{

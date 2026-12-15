@@ -1,6 +1,10 @@
 """Kipps adapter. Live sends require an approved, event-specific template."""
 
-import os, json, re
+import json
+import os
+import re
+from datetime import datetime, timedelta, timezone
+
 import httpx
 
 CONTACTS = "/api/v1/contacts/contacts/"
@@ -54,6 +58,12 @@ class Kipps:
         spec = templates.get(kind + "." + context["language"], templates.get(kind))
         if not spec:
             raise ValueError("Template missing")
+        if "visit_time" in spec["fields"]:
+            ist = timezone(timedelta(hours=5, minutes=30))
+            visit_time = datetime.fromtimestamp(context["at"], ist).strftime(
+                "%d %b %Y, %I:%M %p IST"
+            )
+            context = {**context, "visit_time": visit_time}
         data = {
             "agent_uuid": os.environ["KIPPS_AGENT_UUID"],
             "to": phone,

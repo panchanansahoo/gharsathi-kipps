@@ -1,12 +1,18 @@
-import json, os, time, uuid, secrets, re
+import json
+import os
+import re
+import secrets
+import time
 from contextlib import contextmanager
 from pathlib import Path
-from dotenv import load_dotenv
+
 import psycopg
+from dotenv import load_dotenv
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from .language import LANGS, language, intent, reply
+
 from .kipps import Kipps
+from .language import LANGS, intent, language, reply
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -255,7 +261,7 @@ def init(reset=False):
         if reset:
             require(DEMO)
             db.execute(
-                "truncate slots,receiptS,jobs,events,cases,people restart identity"
+                "truncate slots,receipts,jobs,events,cases,people restart identity"
             )
         if DEMO and not db.execute("select 1 from people limit 1").fetchone():
             seed(db)
@@ -383,7 +389,6 @@ def escalate(db, c, priority, why):
         paused=True,
         status="Escalated",
     )
-    db.execute("delete from slots where case_id=%s", (c["id"],))
     event(db, c, "agent", "Human support requested", priority + " · " + why)
     chat(c, "agent", reply(c))
 
@@ -408,6 +413,7 @@ def transition(db, c, a, x, persons):
                 "Confirm Inbox release and add the outcome first",
             )
             c.update(status="Resolved", ticket="Resolved", paused=False)
+            db.execute("delete from slots where case_id=%s", (i,))
             log("Ticket resolved", note)
         else:
             if op == "reply":
@@ -475,7 +481,12 @@ def transition(db, c, a, x, persons):
         require(text and len(text) <= 600)
         chat(c, "customer", text)
         c["language"] = x.get("language") or language(text.lower(), c["language"])
-        reason = x.get("intent") or intent(text)
+        detected = intent(text)
+        reason = (
+            detected
+            if detected in ("danger", "human", "dispute", "unclear")
+            else x.get("intent") or detected
+        )
         if reason == "danger":
             escalate(db, c, "P0", "Immediate safety concern")
             return
@@ -558,11 +569,20 @@ def transition(db, c, a, x, persons):
         log("Booking cancelled")
         if c["provider"]:
             job(db, c, "cancellation")
+        # A cancelled return visit does not consume the customer's entitlement.
+        if c["revisit"] and not c["used"]:
+            c.update(
+                status="Covered",
+                tried=[],
+                provider=c.get("original_provider"),
+                revisit=False,
+            )
         return
     if op in ("reschedule", "revisit"):
         require(isinstance(x.get("at"), int) and x["at"] > t, "Choose a future time")
         if op == "revisit":
             require(state == "Covered" and not c["used"])
+            c["original_provider"] = c["provider"]
             c["revisit"] = True
             log("Revisit approved", "One free return visit · ₹0")
         else:
@@ -683,7 +703,7 @@ def run(actor, x):
 
 def fields(c):
     return {
-        f"gs_{k}": str(c[k] if c[k] != None else "")
+        f"gs_{k}": str(c[k] if c[k] is not None else "")
         for k in (
             "id",
             "language",
@@ -718,8 +738,8 @@ def drain(limit=60):
             k = j["kind"]
             persons = people(db)
 
-            def mark(status):
-                db.execute("update jobs set state=%s where id=%s", (status, j["id"]))
+            def mark(status, job_id=j["id"]):
+                db.execute("update jobs set state=%s where id=%s", (status, job_id))
 
             valid = {
                 "offer": ["Pending"],
@@ -791,7 +811,12 @@ def drain(limit=60):
                     c.update(
                         offer=j["note"].split("|")[1], at=int(j["note"].split("|")[2])
                     )
-                api.send(persons[who]["phone"], k, c)
+                target = persons[who]["phone"]
+                require(
+                    target and target in os.getenv("TEST_NUMBERS", "").split(","),
+                    "Recipient not enabled",
+                )
+                api.send(target, k, c)
             api.client.close()
         except Exception as err:
             state = "queued" if k == "sync" and j["attempts"] < 3 else "review"

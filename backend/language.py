@@ -26,6 +26,7 @@ def intent(t):
         ("danger", "sparks?|fire|shock|gas leak|smoke|আগুন|आग|dhua"),
         ("dispute", "charge|bill|dispute|refund|overpaid|আপত্তি|টাকা|पैसे|शुल्क|apotti|paise"),
         ("human", "agent|human|operator|support|মানুষ|इंसान"),
+        ("unclear", "different|unrelated|another tap|new fault|অন্য|दूसरा|alag|onno"),
         (
             "again",
             "again|still|not fixed|not work|leak|আবার|হচ্ছে|চলছে না|ফির|फिर|नहीं|phir|abar|ekhono|nahi",

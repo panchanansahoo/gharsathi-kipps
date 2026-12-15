@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!backend/
+!backend/**
+!web/
+!web/**
+web/node_modules/
+web/dist/
+**/__pycache__/
+**/*.env
