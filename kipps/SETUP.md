@@ -4,7 +4,17 @@ Keep `DEMO_MODE=true` while rehearsing locally. Demo mode isolates its PostgreSQ
 
 ## 1. Read-only preflight
 
-Set `KIPPS_API_KEY`, `KIPPS_AGENT_UUID` and `TEST_NUMBERS` in your private `.env`. Run `python -m backend.kipps` to check access to the agent list, contact search and template inventory. This command uses GET only. It checks the configured agent ID, contact search, default template mappings and visible template names. A visible name still needs manual verification of approval and language. No identifiers are printed. Check that your selected agent has its WhatsApp number connected and an eligible Inbox operator.
+Set `KIPPS_API_KEY`, `KIPPS_AGENT_UUID` and `TEST_NUMBERS` in your private `.env`. Run `python -m backend.kipps` to check access to the agent list, contact search and template inventory. This command uses GET only. It checks the configured agent ID, contact search, default template mappings and visible template names. A visible name still needs manual verification of approval and language. The report prints counts, redacted errors and readiness flags. It checks each service independently.
+
+| If you see | Next action |
+| --- | --- |
+| `contacts_readable: true` | A search worked. Confirm a test contact can be saved and found on a second read before claiming contact sync. |
+| `configured_agent_visible: false` | Check that the key and agent belong to the same workspace. Open the agent’s [WhatsApp Settings](https://docs.kipps.ai/whatsapp-agents/whatsapp-ai-agent/whatsapp-settings), connect a WhatsApp Business number with **Add Number**, select it, and save. |
+| `templates_visible: null` | The inventory request failed. Resolve the reported issue, then [sync approved templates](https://docs.kipps.ai/whatsapp-agents/whatsapp-ai-agent/templates) and check each mapping. |
+| `providers_enabled: 0` | Add a consenting professional to both `PROVIDERS` and `TEST_NUMBERS`. Use a different number for the customer. |
+| `missing_default_templates` above zero | Map the six event names below to approved names and ordered variables from the linked account. |
+
+The linked business number is the sender. The test customer and professional are recipients. Adding a recipient to `TEST_NUMBERS` does not connect a business number. Keep the simulator private even when testing an external integration. Check that your selected agent has its WhatsApp number connected and an eligible Inbox operator.
 
 The integration uses the [Kipps Swagger reference](https://backend.kipps.ai/api/docs/) and [public OpenAPI schema](https://backend.kipps.ai/api/schema/). The base URL is `https://backend.kipps.ai`. Use `Authorization: Api-Key <key>` only in server-side requests to Kipps.
 
@@ -22,7 +32,7 @@ The integration uses the [Kipps Swagger reference](https://backend.kipps.ai/api/
 
 Create or map text fields `gs_id`, `gs_language`, `gs_trade`, `gs_pin`, `gs_provider`, `gs_status`, `gs_hours`, `gs_completed`, `gs_rating` and `gs_paused`. Check the exact custom-field keys and readback format on a synthetic contact. If the tenant requires field IDs, adjust `backend/kipps.py` before sending. The backend uses an exact digit match and stores the language preference in the contact. Bookings and their original terms remain in PostgreSQL.
 
-Set `TEST_NUMBERS` to comma-separated international digits without plus signs or spaces for consenting test numbers. Include both sides. Use a separate operator session. Set `PROVIDERS` to a JSON array. Give every professional a unique stable ID and phone. This schematic example must be replaced before use.
+Set `TEST_NUMBERS` to comma-separated international numbers for consenting participants. Use 10–15 digits including the country code, with an optional leading `+`. Use the same format for provider phone numbers. Include both sides. Use a separate operator session. Set `PROVIDERS` to a JSON array. Give every professional a unique stable ID and phone. This schematic example must be replaced before use.
 
 ```json
 [{"id":"pro1","role":"provider","name":"Demo plumber","phone":"REPLACE_WITH_DIGITS","profile":{"trade":"Plumbing","fee":180,"rating":4.9,"verified":true,"available":true,"pins":["721636"]}}]

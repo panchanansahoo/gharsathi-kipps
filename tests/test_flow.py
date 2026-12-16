@@ -765,3 +765,55 @@ def test_lookup_outage_and_stale_approval(db, monkeypatch):
         client.headers.update({"Authorization": "Bearer " + "s" * 40})
         assert client.post("/api/kipps", json=body).status_code == 503
     assert not offers() and not case(TAP)["reported"]
+
+
+def test_allowlisted_plus_format(monkeypatch):
+    from backend.kipps import enabled_numbers, international_number
+
+    monkeypatch.setenv(
+        "TEST_NUMBERS", "+919100000001, 919100000002 ,+919100000001,wrong919100000003"
+    )
+    assert enabled_numbers() == {"919100000001", "919100000002"}
+    assert international_number(" +919100000001 ") == "919100000001"
+    assert international_number("prefix919100000001") == ""
+    assert international_number(None) == ""
+
+
+def test_readiness_unlinked_keeps_contacts_result():
+    import httpx
+
+    from backend.kipps import preflight
+
+    def receive(req):
+        assert req.method == "GET"
+        if req.url.path.endswith("/agents/"):
+            return httpx.Response(200, json=[])
+        if req.url.path.endswith("/templates/"):
+            return httpx.Response(
+                400, json={"error": "No WhatsApp number linked to this agent."}
+            )
+        return httpx.Response(200, json={"results": []})
+
+    api = Kipps("test", httpx.MockTransport(receive))
+    checks = preflight(api, "agent", {})
+    assert checks["contacts_readable"]
+    assert checks["configured_agent_visible"] is False
+    assert checks["templates_visible"] is None
+    assert checks["template_error"] == "No WhatsApp number linked to this agent."
+
+
+def test_preflight_redacts_unexpected_errors():
+    import httpx
+
+    from backend.kipps import preflight
+
+    api = Kipps(
+        "test",
+        httpx.MockTransport(
+            lambda _: httpx.Response(403, json={"error": "private-identifier"})
+        ),
+    )
+    checks = preflight(api, "agent", {})
+    assert "private-identifier" not in str(checks)
+    assert checks["contacts_readable"] is False
+    assert checks["agent_error"] == "HTTP 403"

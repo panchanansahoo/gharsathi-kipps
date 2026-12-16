@@ -15,6 +15,22 @@ def digits(phone):
     return re.sub(r"\D", "", phone)
 
 
+def international_number(value):
+    """Allow one optional plus sign and an international number, never arbitrary text."""
+    value = value.strip() if isinstance(value, str) else ""
+    return (
+        value.removeprefix("+") if re.fullmatch(r"\+?[1-9][0-9]{9,14}", value) else ""
+    )
+
+
+def enabled_numbers():
+    return {
+        phone
+        for raw in os.getenv("TEST_NUMBERS", "").split(",")
+        if (phone := international_number(raw))
+    }
+
+
 def message_reference(response):
     """Use explicit message identifiers only. Accepting a request proves no delivery."""
     for data in (response, response.get("data")):
@@ -90,25 +106,49 @@ class Kipps:
 
 def preflight(k, agent_id, templates):
     """Read-only capability probe. Return counts and flags, never identifiers."""
-    agents = k.client.get(WA + "agents/").raise_for_status().json()
-    contact = (
-        k.client.get(CONTACTS, params={"search": "gharsathi-probe", "page_size": 1})
-        .raise_for_status()
-        .json()
+    errors = {}
+
+    def probe(label, path, expected, params=None):
+        try:
+            response = k.client.get(path, params=params)
+            if not response.is_success:
+                errors[label + "_error"] = f"HTTP {response.status_code}"
+                if label == "template" and response.status_code == 400:
+                    error = response.json()
+                    if isinstance(error, dict) and error.get("error") in (
+                        "No WhatsApp number linked to this agent.",
+                        "WhatsApp integration not found.",
+                    ):
+                        errors["template_error"] = error["error"]
+                return None
+            data = response.json()
+            if not isinstance(data, expected):
+                raise ValueError("Unexpected response")
+            return data
+        except (httpx.HTTPError, ValueError) as exc:
+            errors.setdefault(label + "_error", type(exc).__name__)
+            return None
+
+    agents = probe("agent", WA + "agents/", list)
+    contact = probe(
+        "contacts", CONTACTS, dict, {"search": "gharsathi-probe", "page_size": 1}
     )
+    inventory = probe("template", WA + "templates/", list, {"agent_uuid": agent_id})
     names = {
-        t["name"]
-        for t in k.client.get(WA + "templates/", params={"agent_uuid": agent_id})
-        .raise_for_status()
-        .json()
+        t.get("name") for t in inventory or [] if isinstance(t, dict) and t.get("name")
     }
     return {
-        "configured_agent_visible": any(a["id"] == agent_id for a in agents),
-        "contacts_readable": isinstance(contact.get("results"), list),
-        "templates_visible": len(names),
+        "configured_agent_visible": any(
+            isinstance(a, dict) and a.get("id") == agent_id for a in agents or []
+        ),
+        "contacts_readable": isinstance((contact or {}).get("results"), list),
+        "templates_visible": len(names) if inventory is not None else None,
         "configured_templates_missing": sum(
             t.get("name") not in names for t in templates.values()
-        ),
+        )
+        if inventory is not None
+        else None,
+        **errors,
     }
 
 
@@ -126,7 +166,21 @@ def main():
     k = Kipps(os.environ["KIPPS_API_KEY"])
     try:
         templates = json.loads(os.getenv("KIPPS_TEMPLATES", "{}"))
+        if not isinstance(templates, dict) or not all(
+            isinstance(t, dict) for t in templates.values()
+        ):
+            raise ValueError("Invalid template settings")
         results = preflight(k, os.environ["KIPPS_AGENT_UUID"], templates)
+        numbers = enabled_numbers()
+        providers = json.loads(os.getenv("PROVIDERS", "[]"))
+        provider_phones = {
+            international_number(p.get("phone"))
+            for p in providers
+            if isinstance(p, dict)
+        } - {""}
+        results["test_numbers_enabled"] = len(numbers)
+        results["providers_enabled"] = len(numbers & provider_phones)
+        results["customer_enabled"] = bool(numbers - provider_phones)
         results["missing_default_templates"] = len(
             {
                 "offer",
@@ -141,11 +195,14 @@ def main():
         print(json.dumps(results, indent=2))
         if (
             not (results["configured_agent_visible"] and results["contacts_readable"])
+            or results["templates_visible"] is None
+            or not results["customer_enabled"]
+            or not results["providers_enabled"]
             or results["configured_templates_missing"]
             or results["missing_default_templates"]
         ):
             raise SystemExit(
-                "Review agent, Contacts and template mappings in the workspace."
+                "Live workflow pending. Check WhatsApp Settings, templates and test participants."
             )
     except (ValueError, KeyError, TypeError, httpx.HTTPError) as err:
         raise SystemExit("Read-only preflight failed. " + type(err).__name__) from None

@@ -1,6 +1,6 @@
 # Verification report
 
-**15 December 2026 · Local PostgreSQL and simulated message transport.** These are scripted test results. They measure software behavior on fixed inputs and do not measure customer satisfaction, recognition accuracy on unseen language or live delivery.
+**16 December 2026 · Local PostgreSQL and simulated message transport.** These are scripted test results. They measure software behavior on fixed inputs and do not measure customer satisfaction, recognition accuracy on unseen language or live delivery.
 
 ## One customer, two repairs, three outcomes
 
@@ -14,7 +14,7 @@
 
 **15 passed, 0 failed, 0 skipped** in the new decision matrix. Each test starts with isolated sample history. The assertions compare the selected repair and the untouched alternative, language, price or expiry and absence of offers before approval. All five ambiguous reports needed one clarification. No test supplied a booking ID or repeated the PIN for the returning customer. All five eligible cases generated one offer after consent. All five disputed cases received a simulated operator reply. No declined quote dispatched a professional. See [exact messages and assertions](../tests/test_flow.py) and the [sanitized run log](local-results.json).
 
-**53/53 Python tests passed** in the full suite, including the 15 above. Earlier checks cover five plumbing closures and five billing handoffs. Other checks include the following.
+**56/56 Python tests passed** in the full suite, including the 15 above. Earlier checks cover five plumbing closures and five billing handoffs. The new integration checks cover phone numbers with an optional leading plus, an agent without a connected number, and redaction of unexpected API errors. Other checks include the following.
 
 - A Bengali complaint at 71 hours 59 minutes followed by a Banglish clarification at 72 hours 2 minutes preserves eligibility. Both guarantee boundaries include the final second.
 - A newer bathroom quote cannot hide the kitchen repair. Retrying a quote approval creates one offer. A second customer cannot select another customer’s repair.
@@ -27,7 +27,7 @@ The FastAPI test client emitted one Starlette deprecation warning about its HTTP
 
 **Video** — The 3 minute 18 second silent walkthrough uses real simulator screens with captions and edited timing. Reproduce it with `node walkthrough.mjs` inside `web`, Chrome, FFmpeg and a loopback demo. Recording resets demo data and replaces the local MP4.
 
-**Live evidence** — 0 live scenarios run. The account credentials and test numbers were unavailable. Confirm sender identity, exact Contacts field readback, template approval and phone delivery, professional WhatsApp acceptance and operator takeover in the same Inbox conversation. The Windows native build was tested. Docker Compose still needs a running daemon for a full check.
+**Live evidence** — 0 end-to-end live scenarios run. A separate read-only check reached Kipps Contacts. An unlinked WhatsApp number blocked template discovery. No customer messages were sent during that check. Confirm sender identity, exact Contacts field readback, template approval and phone delivery, professional WhatsApp acceptance and operator takeover in the same Inbox conversation. The Windows native build was tested. Docker Compose still needs a running daemon for a full check.
 
 ## Reproduce
 

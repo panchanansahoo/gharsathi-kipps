@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from .kipps import Kipps, message_reference
+from .kipps import Kipps, enabled_numbers, international_number, message_reference
 from .language import LANGS, intent, language, reply
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -269,6 +269,8 @@ def init(reset=False):
             seed(db)
         if not DEMO:
             for p in json.loads(os.getenv("PROVIDERS", "[]")):
+                p["phone"] = international_number(p.get("phone"))
+                require(p["phone"], "Provider needs an international phone number")
                 db.execute(
                     "insert into people(id,role,name,phone,profile) values(%s,'provider',%s,%s,%s) on conflict(id) do update set profile=excluded.profile,name=excluded.name,phone=excluded.phone",
                     (p["id"], p["name"], p["phone"], Jsonb(p["profile"])),
@@ -886,6 +888,10 @@ def drain(limit=60):
         try:
             api = Kipps(os.getenv("KIPPS_API_KEY"))
             if k == "sync":
+                require(
+                    persons[c["customer"]]["phone"] in enabled_numbers(),
+                    "Contact not enabled",
+                )
                 api.save(
                     persons[c["customer"]]["phone"],
                     {**fields(c), "gs_language": persons[c["customer"]]["language"]},
@@ -902,7 +908,7 @@ def drain(limit=60):
                     )
                 target = persons[who]["phone"]
                 require(
-                    target and target in os.getenv("TEST_NUMBERS", "").split(","),
+                    target in enabled_numbers(),
                     "Recipient not enabled",
                 )
                 result = api.send(target, k, c)

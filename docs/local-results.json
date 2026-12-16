@@ -1,8 +1,8 @@
 {
   "mode": "Local PostgreSQL, fictional fixtures and mock HTTP",
-  "source_sha256": "fbe9c83a6640f5e809c4b8e4e5dadbb425002a5ed5c0cc55d5ed9ec0217ebd1f",
-  "passed": 53,
-  "total": 53,
+  "source_sha256": "122bdca7177db18f587eace31a9fadf17c1a655b24073217e30db446135c7b05",
+  "passed": 56,
+  "total": 56,
   "tests": [
     {
       "name": "test_competition[plumbing-English]",
@@ -214,6 +214,18 @@
     },
     {
       "name": "test_lookup_outage_and_stale_approval",
+      "result": "passed"
+    },
+    {
+      "name": "test_allowlisted_plus_format",
+      "result": "passed"
+    },
+    {
+      "name": "test_readiness_unlinked_keeps_contacts_result",
+      "result": "passed"
+    },
+    {
+      "name": "test_preflight_redacts_unexpected_errors",
       "result": "passed"
     }
   ]

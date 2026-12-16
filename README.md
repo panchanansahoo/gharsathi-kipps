@@ -10,7 +10,7 @@ A returning customer has two repairs, both completed 60 hours ago. GharSathi ask
 
 ![GharSathi asking which repair failed in Bengali while keeping both original repairs intact](docs/returning-customer.png)
 
-**Measured on sample data** — 53/53 Python tests passed, including 15/15 returning-customer scenarios across five language styles. Chrome replayed all 15 scenarios. Live Kipps verification remains open. These results describe scripted inputs.
+**Measured on sample data** — 56/56 Python tests passed, including 15/15 returning-customer scenarios across five language styles. Chrome replayed all 15 scenarios. Live Kipps verification remains open. These results describe scripted inputs.
 
 ## What you can run
 

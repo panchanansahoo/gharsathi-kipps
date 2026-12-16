@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import re
 import secrets
 from contextlib import asynccontextmanager
 
@@ -12,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import service as s
 from .intake import report
-from .kipps import Kipps, digits
+from .kipps import Kipps, enabled_numbers, international_number
 
 
 @asynccontextmanager
@@ -83,10 +82,9 @@ def reset(request: Request, body: dict):
 def agent(request: Request, body: dict):
     check(request, "INBOUND_SECRET")
     # Only a trusted server mapping may supply the immutable session identity.
-    phone = digits(str(body.get("sender", "")))
+    phone = international_number(body.get("sender"))
     s.require(
-        re.fullmatch(r"[1-9]\d{9,14}", phone)
-        and phone in os.getenv("TEST_NUMBERS", "").split(","),
+        phone in enabled_numbers(),
         "Sender not enabled",
     )
     op = body.get("action")
